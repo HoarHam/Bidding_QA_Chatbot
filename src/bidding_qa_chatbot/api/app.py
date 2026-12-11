@@ -76,6 +76,7 @@ def build_agent(
     graph: Any = None,
     web_search: Any = None,
     retrieval_cache: RetrievalCache | None = None,
+    skills: Any = None,
 ) -> Any:
     """构造 Agent（未启用时返回 None）。
 
@@ -109,8 +110,11 @@ def build_agent(
     )
     agent = RagAgent(
         chain,
-        build_default_registry(retriever, settings, graph=graph, web_search=web_search),
+        build_default_registry(
+            retriever, settings, graph=graph, web_search=web_search, skills=skills
+        ),
         settings,
+        skills=skills,
     )
     logger.info("Agent 已启用，工具: %s", agent.registry.names)
     if not retriever.available:
@@ -136,6 +140,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         maxsize=settings.retrieval_cache_maxsize if settings.retrieval_cache_enabled else 0,
         ttl_seconds=settings.retrieval_cache_ttl,
     )
+
+    # ---- 运行时 Skills：仓库 skills/*/SKILL.md ----
+    from bidding_qa_chatbot.skills import SkillRuntime
+
+    app.state.skills = SkillRuntime(settings)
+    if app.state.skills.available:
+        logger.info("运行时 Skills: %s", ", ".join(app.state.skills.names))
+    elif settings.skills_enabled:
+        logger.info("未发现可用的运行时 Skills（目录 %s）", settings.skills_dir)
     if app.state.retrieval_cache.enabled:
         logger.info(
             "RAG 候选缓存已启用: maxsize=%d, ttl=%.0fs",
@@ -275,6 +288,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         graph=app.state.graph,
         web_search=app.state.web_search,
         retrieval_cache=app.state.retrieval_cache,
+        skills=app.state.skills,
     )
 
     # ---- 综合评测（Ragas）：离线数据集 + 在线历史对话 ----

@@ -118,6 +118,13 @@ React 严格模式会双调用副作用，从 effect 里开流会导致同一条
   停止跟随后显示「回到底部」按钮，点击恢复跟随。
 - 滚动容器是消息列表自身，`scrollIntoView` 还可能顺带滚动外层页面，因此也不要使用。
 
+## 运行时 Skill 标记
+
+助手消息如果加载了运行时 Skill，气泡下方会显示 `data-testid="message-skills"` 的
+小标签（例如 `tender-document-review`）。数据来自 `done.skills`（流式完成后）或历史
+`MessageOut.skills`；Skill 的完整指令只在服务端 system prompt 中使用，前端不渲染正文，
+避免把可信项目指令当成用户内容展示。
+
 ## 消息操作（复制 / 重新生成 / 反馈）
 
 每条助手回答下方（非 streaming 且有内容时）有一行操作：

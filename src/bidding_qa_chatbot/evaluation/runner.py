@@ -31,6 +31,7 @@ from typing import Any
 from bidding_qa_chatbot.agent.agent import (
     AgentDone,
     RagAgent,
+    SkillUsedNotice,
     ToolCallNotice,
     ToolResultNotice,
 )
@@ -371,9 +372,15 @@ class EvaluationService:
             [],
             graph_enabled=graph_enabled,
             web_search_enabled=False,
+            skill_catalog=(
+                self.agent.skills.catalog_prompt()
+                if getattr(self.agent, "skills", None) is not None
+                else None
+            ),
         )
         allowed_tools = set(self.agent.registry.names) - WEB_TOOLS
         actual_tools: list[str] = []
+        skills_used: list[str] = []
         contexts: list[str] = []
         answer_parts: list[str] = []
         provider: str | None = None
@@ -388,6 +395,9 @@ class EvaluationService:
                     actual_tools.append(item.name)
                 elif isinstance(item, ToolResultNotice):
                     contexts.extend(self._contexts_from_notice(item))
+                elif isinstance(item, SkillUsedNotice):
+                    if item.name not in skills_used:
+                        skills_used.append(item.name)
                 elif isinstance(item, StreamEvent):
                     if item.kind == "content":
                         answer_parts.append(item.text)
@@ -395,6 +405,9 @@ class EvaluationService:
                     provider = item.provider
                     model = item.model
                     finish_reason = item.finish_reason
+                    for skill_name in item.skills:
+                        if skill_name not in skills_used:
+                            skills_used.append(skill_name)
         except Exception as exc:  # noqa: BLE001 — 单条失败不终止整轮
             error = redact(f"{type(exc).__name__}: {exc}")[:500]
 
@@ -410,6 +423,7 @@ class EvaluationService:
             "expected_tool_normalized": case.expected_tool,
             "expected_no_tool": case.expected_no_tool,
             "actual_tools": actual_tools,
+            "skills": skills_used,
             "tool_selection_correct": tool_correct,
             "answer": answer,
             "latency_ms": latency_ms,
@@ -499,6 +513,7 @@ class EvaluationService:
                     "expected_tool_normalized": None,
                     "expected_no_tool": False,
                     "actual_tools": [],
+                    "skills": list(getattr(assistant_msg, "skills", None) or []),
                     "tool_selection_correct": None,
                     "answer": _clip(assistant_msg.content or "", MAX_CASE_ANSWER_CHARS),
                     "latency_ms": int(latency) if latency is not None else None,

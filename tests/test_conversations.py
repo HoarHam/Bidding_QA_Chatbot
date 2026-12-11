@@ -380,12 +380,14 @@ async def test_trace_id_is_persisted_and_replaced_on_regenerate(db):
             role="assistant",
             content="a",
             trace_id="a" * 32,
+            skills=["tender-document-review"],
         )
         message_id = assistant.id
 
     async with db.session() as session:
         message = await repo.get_message(session, user_id=user.id, message_id=message_id)
         assert message is not None and message.trace_id == "a" * 32
+        assert message.skills == ["tender-document-review"]
 
     async with db.session() as session:
         assert await repo.update_assistant_message(
@@ -396,10 +398,12 @@ async def test_trace_id_is_persisted_and_replaced_on_regenerate(db):
             reasoning=None,
             sources=[],
             trace_id="b" * 32,
+            skills=["other"],
         )
     async with db.session() as session:
         message = await repo.get_message(session, user_id=user.id, message_id=message_id)
         assert message is not None and message.trace_id == "b" * 32
+        assert message.skills == ["other"]
 
 
 async def test_message_feedback_is_user_scoped_and_regenerate_clears_it(db):

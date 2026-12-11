@@ -42,6 +42,8 @@ from bidding_qa_chatbot.observability import (
     usage_payload,
 )
 from bidding_qa_chatbot.schemas import FallbackEvent, ProviderEvent
+from bidding_qa_chatbot.skills.loader import Skill, SkillError, SkillRuntime
+from bidding_qa_chatbot.skills.prompt import render_skill_system
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +73,14 @@ class ToolResultNotice:
 
 
 @dataclass(slots=True)
+class SkillUsedNotice:
+    """本轮加载了某个运行时 Skill（用于 SSE/持久化/评测记录）。"""
+
+    name: str
+    resources: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class AgentDone:
     finish_reason: str
     steps: int
@@ -78,10 +88,18 @@ class AgentDone:
     provider: str | None = None
     model: str | None = None
     usage: Any | None = None
+    #: 本轮实际加载的 Skill 名称（去重、排序）。
+    skills: list[str] = field(default_factory=list)
 
 
 AgentItem = (
-    StreamEvent | StreamEnd | ProviderEvent | FallbackEvent | ToolCallNotice | ToolResultNotice
+    StreamEvent
+    | StreamEnd
+    | ProviderEvent
+    | FallbackEvent
+    | ToolCallNotice
+    | ToolResultNotice
+    | SkillUsedNotice
 )
 
 
@@ -91,6 +109,8 @@ _TOOL_DISPLAY_LABELS = {
     "query_bidding_graph": "查询知识图谱",
     "search_web_keyword": "联网搜索（关键词）",
     "search_web_semantic": "联网搜索（语义）",
+    "load_skill": "加载技能",
+    "read_skill_resource": "读取技能资源",
 }
 
 #: 展示用参数：按顺序取第一个非空值。`query` 必须排第一，
@@ -103,6 +123,9 @@ _DISPLAY_ARG_KEYS = (
     "agency",
     "location",
     "cypher",
+    "skill",
+    "name",
+    "path",
 )
 _DISPLAY_VALUE_CHARS = 40
 
@@ -132,10 +155,14 @@ class RagAgent:
         chain: Any,
         registry: ToolRegistry,
         settings: Settings | None = None,
+        *,
+        skills: SkillRuntime | None = None,
     ) -> None:
         self.chain = chain
         self.registry = registry
         self.settings = settings or get_settings()
+        #: 运行时 Skill 目录；None 表示未启用/未注册 Skill 工具。
+        self.skills = skills
 
     async def astream(
         self,
@@ -161,11 +188,25 @@ class RagAgent:
         steps = 0
         total_tool_calls = 0
         root_trace = trace or TraceHandle.noop()
+        #: 本轮已加载的 Skill。只在当前请求内生效，不跨轮/跨用户复用。
+        loaded_skills: dict[str, Skill] = {}
+        emitted_skills: set[str] = set()
+        base_system = (
+            messages[0].content
+            if messages and getattr(messages[0], "role", None) == "system"
+            else None
+        )
 
         for step in range(max_steps):
             steps = step + 1
             # 最后一轮不给工具，逼模型作答（否则可能无限检索下去）
             is_last = step == max_steps - 1
+            if base_system is not None and loaded_skills:
+                # 上一轮 load_skill 的完整指令在**下一次模型调用之前**注入 system。
+                messages[0] = ChatMessage(
+                    role="system",
+                    content=render_skill_system(base_system, loaded_skills.values()),
+                )
             req = LLMRequest(
                 messages=messages,
                 mode=mode,  # type: ignore[arg-type]
@@ -289,6 +330,7 @@ class RagAgent:
                     provider=end.provider,
                     model=end.model,
                     usage=end.usage,
+                    skills=sorted(loaded_skills),
                 )
                 return
 
@@ -366,6 +408,30 @@ class RagAgent:
                     content=result.content,
                 )
 
+                # load_skill 成功后，下一轮 LLM 调用前把完整指令注入 system prompt。
+                skill_name = str(result.artifacts.get("skill") or "").strip()
+                instructions = result.artifacts.get("skill_instructions")
+                if (
+                    result.ok
+                    and skill_name
+                    and isinstance(instructions, str)
+                    and instructions.strip()
+                ):
+                    if self.skills is not None:
+                        try:
+                            loaded_skills[skill_name] = self.skills.get(skill_name)
+                        except SkillError:
+                            logger.warning("Skill 工具返回了未知 Skill: %s", skill_name)
+                    if skill_name not in emitted_skills:
+                        emitted_skills.add(skill_name)
+                        yield SkillUsedNotice(
+                            name=skill_name,
+                            resources=[
+                                str(item)
+                                for item in (result.artifacts.get("skill_resources") or [])
+                            ],
+                        )
+
                 messages.append(
                     ChatMessage(role="tool", content=result.content, tool_call_id=tc.id)
                 )
@@ -386,6 +452,7 @@ class RagAgent:
             finish_reason="max_steps",
             steps=steps,
             tool_calls=total_tool_calls,
+            skills=sorted(loaded_skills),
         )
 
 
@@ -406,6 +473,10 @@ _TOOL_ERROR_LABELS = {
     "web_search_failed": "联网搜索失败",
     "web_search_timeout": "联网搜索超时",
     "tool_not_enabled": "工具未启用",
+    "unknown_skill": "Skill 不存在",
+    "invalid_resource": "Skill 资源不可读取",
+    "resource_too_large": "Skill 资源过大",
+    "invalid_skill": "Skill 格式非法",
 }
 
 

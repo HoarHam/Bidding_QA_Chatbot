@@ -227,3 +227,13 @@ def test_message_list_respects_manual_scroll_up_during_streaming():
     assert "stickToBottomRef" in source, "应使用同步 ref 记录是否跟随底部"
     assert "onWheel" in source, "向上滚轮应能立即停止跟随"
     assert "el.scrollTop = el.scrollHeight" in source
+
+
+def test_message_bubble_renders_runtime_skills():
+    """运行时 Skill 名称要在助手气泡里可见（来自 done.skills / MessageOut.skills）。"""
+    bubble = (FRONTEND / "components" / "MessageBubble.tsx").read_text(encoding="utf-8")
+    assert 'data-testid="message-skills"' in bubble
+    assert "turn.skills" in bubble
+
+    types = (FRONTEND / "lib" / "types.ts").read_text(encoding="utf-8")
+    assert "skills: string[]" in types

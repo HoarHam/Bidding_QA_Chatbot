@@ -172,6 +172,7 @@ async def add_message(
     attachments: list | None = None,
     timings: dict | None = None,
     trace_id: str | None = None,
+    skills: list | None = None,
     provider: str | None = None,
     model: str | None = None,
     title_from: bool = False,
@@ -197,6 +198,7 @@ async def add_message(
         attachments=_json_safe(attachments),
         timings=_json_safe(timings),
         trace_id=trace_id,
+        skills=_json_safe(skills),
         provider=provider,
         model=model,
     )
@@ -318,6 +320,7 @@ async def update_assistant_message(
     sources: list,
     timings: dict | None = None,
     trace_id: str | None = None,
+    skills: list | None = None,
     provider: str | None = None,
     model: str | None = None,
 ) -> bool:
@@ -330,6 +333,7 @@ async def update_assistant_message(
     message.sources = _json_safe(sources)
     message.timings = _json_safe(timings)
     message.trace_id = trace_id
+    message.skills = _json_safe(skills)
     message.provider = provider
     message.model = model
     message.feedback = None

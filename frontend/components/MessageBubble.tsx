@@ -10,6 +10,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   User,
@@ -65,6 +66,8 @@ export interface ChatTurn {
   onFeedback?: (rating: "up" | "down") => void;
   /** 本轮各阶段用时。 */
   timings?: TurnTimings;
+  /** 本轮加载的运行时 Skill 名称。 */
+  skills?: string[];
   error?: { message: string; partial: boolean; attempts: AttemptModel[] };
   provider?: string | null;
   model?: string | null;
@@ -183,6 +186,24 @@ export default function MessageBubble({ turn }: { turn: ChatTurn }) {
             </>
           )}
         </div>
+
+        {!isUser && turn.skills && turn.skills.length > 0 && (
+          <div
+            data-testid="message-skills"
+            className="mt-1 flex flex-wrap items-center gap-1 pl-1 text-[10px] text-slate-400"
+          >
+            <Sparkles className="size-3" />
+            <span>已加载 Skill：</span>
+            {turn.skills.map((skill) => (
+              <span
+                key={skill}
+                className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-600"
+              >
+                {skill}
+              </span>
+            ))}
+          </div>
+        )}
 
         {!isUser && !turn.streaming && turn.content && (
           <div

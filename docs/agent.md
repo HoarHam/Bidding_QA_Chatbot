@@ -1,12 +1,15 @@
 # Agent 与工具
 
-把能力注册成工具，由模型自行决定**何时、调用哪个**。当前有四个：
+把能力注册成工具，由模型自行决定**何时、调用哪个**。当前有四个内置工具：
 
 - `search_bidding_knowledge` —— 知识库检索：法规条款、期限、门槛、资格条件等**规范性知识**；
 - `query_bidding_graph` —— Neo4j 知识图谱查询：交易频次、中标金额、供应商/采购人/
   代理机构/地区关联等**具体交易事实与统计**（`ENABLE_NEO4J=true` 时注册）；
 - `search_web_keyword` —— Tavily 关键词联网搜索（用户开启「联网搜索」时可用）；
 - `search_web_semantic` —— Exa 语义联网搜索（同上）。
+
+此外还有可选的**运行时 Skill 工具**：`load_skill` / `read_skill_resource`，
+由仓库 `skills/` 目录提供流程型能力（详见下文「运行时 Skills」）。
 
 路由完全由工具 `description` + 系统提示词里按条件追加的图谱/联网段落决定；
 多类都涉及的问题模型会先后调用多个工具。闲聊直接回答，不做无谓调用。
@@ -70,6 +73,58 @@ tools = None if is_last else schemas
 ```
 
 对用户而言这是一次正常的（可能稍慢的）回答，而不是 500。
+
+## 运行时 Skills
+
+`skills/<name>/SKILL.md` 是**项目维护的可信流程文件**，与用户上传附件/网页正文不同。
+它适合放「审查清单、输出模板、固定步骤」这类程序性知识，而不是再写一个查询工具。
+
+```text
+skills/
+└── tender-document-review/
+    ├── SKILL.md
+    └── resources/
+        ├── checklist.md
+        └── output-format.md
+```
+
+`SKILL.md` 使用 YAML frontmatter：
+
+```markdown
+---
+name: tender-document-review
+description: 审查招标文件时使用；写清触发场景
+resources:
+  - path: resources/checklist.md
+    description: 审查清单
+---
+# 指令正文
+...
+```
+
+运行机制：
+
+1. 启动时 `SkillRuntime` 扫描 `skills/`，校验名称、frontmatter、资源路径/类型/大小；
+2. 系统提示词只注入**目录**（名称 + description），不预加载全部正文；
+3. 模型判断匹配后调用 `load_skill(name)`：
+   - 工具返回资源列表；
+   - Agent 在**下一次 LLM 调用前**把完整 instructions 注入 system prompt；
+4. 需要清单/模板时调用 `read_skill_resource(skill, path)`；
+5. 本轮加载的 Skill 名称会随 `SkillUsedNotice` / `AgentDone.skills` 进入：
+   - `messages.skills`（历史回放与评测）；
+   - SSE `done.skills`；
+   - Langfuse 根 span 的 output/metadata；
+   - Ragas 离线/在线评测用例记录。
+
+**内容边界**：
+
+- Skill 资源只能读取 `SKILL.md` 声明的 `resources/` 文件；
+- 拒绝绝对路径、`..`、符号链接、非文本后缀、超限文件；
+- 工具永远不访问 `uploads/`，用户上传内容不能伪装成 Skill；
+- Skill 指令是 trusted content，但仍不能覆盖系统安全规则；附件/网页/OCR 仍视为不可信数据。
+
+**和 Claude Code Skills 的区别**：`.claude/skills` 是给 Claude Code 开发时用的；
+这里的 `skills/` 是聊天 Agent 自己的运行时机制，两者互不加载。
 
 ## 工具契约
 
@@ -140,6 +195,11 @@ Agent 循环无需改动。
 | `AGENT_MAX_STEPS` | `3` | 工具调用轮数上限（所有工具共用这个预算） |
 | `ENABLE_NEO4J` | `false` | 开启后注册 `query_bidding_graph` 工具并连接图谱 |
 | `ENABLE_WEB_SEARCH` | `false` | 开启后注册联网工具；单轮还需用户打开「联网搜索」开关 |
+| `SKILLS_ENABLED` | `true` | 是否扫描 `skills/` 并注册 `load_skill` / `read_skill_resource` |
+| `SKILLS_DIR_NAME` | `skills` | Skill 根目录（相对项目根） |
+| `SKILL_MAX_INSTRUCTIONS_CHARS` | `12000` | 单个 SKILL.md 指令正文上限 |
+| `SKILL_MAX_RESOURCE_BYTES` | `262144` | 单个资源文件上限 |
+| `SKILL_CATALOG_MAX_CHARS` | `4000` | 注入 system prompt 的 Skill 目录上限 |
 
 关掉 Agent 会少一次模型往返（更快），但也就失去了「由模型判断是否需要检索」的能力——
 闲聊类问题也会白白走一遍检索。保留这个开关主要是为了出问题时能一键退回。

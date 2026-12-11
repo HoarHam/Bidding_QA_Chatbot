@@ -117,6 +117,12 @@ _ENV_KEYS = (
     "EVALUATE_CASES_FILENAME",
     "RAGAS_DO_NOT_TRACK",
     "ZHIPU_BASE_URL",
+    # 运行时 Skills：测试默认使用临时目录或显式关闭，不能读仓库真实 skills/ 影响断言。
+    "SKILLS_ENABLED",
+    "SKILLS_DIR_NAME",
+    "SKILL_MAX_INSTRUCTIONS_CHARS",
+    "SKILL_MAX_RESOURCE_BYTES",
+    "SKILL_CATALOG_MAX_CHARS",
 )
 
 

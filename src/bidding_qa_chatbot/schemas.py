@@ -216,6 +216,8 @@ class DoneEvent(BaseModel):
     message_id: str | None = None
     #: 分阶段用时（落库失败时为 None）。
     timings: MessageTimings | None = None
+    #: 本轮实际加载的运行时 Skill 名称（去重、排序）。
+    skills: list[str] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------- 健康检查
@@ -289,6 +291,8 @@ class MessageOut(BaseModel):
     feedback: Literal["up", "down"] | None = None
     #: 分阶段用时（历史回载时展示）。
     timings: MessageTimings | None = None
+    #: 本轮回答加载的运行时 Skill 名称。
+    skills: list[str] = Field(default_factory=list)
     provider: str | None = None
     model: str | None = None
     created_at: datetime

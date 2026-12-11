@@ -226,6 +226,8 @@ export interface DoneEvent {
   message_id: string | null;
   /** 分阶段用时（落库失败时为 null）。 */
   timings: MessageTimings | null;
+  /** 本轮加载的运行时 Skill 名称。 */
+  skills: string[];
 }
 
 // ---------------------------------------------------------------- 账号
@@ -272,6 +274,8 @@ export interface MessageOut {
   feedback: "up" | "down" | null;
   /** 分阶段用时（历史回载时展示）。 */
   timings: MessageTimings | null;
+  /** 本轮回答加载的运行时 Skill 名称。 */
+  skills: string[];
   provider: string | null;
   model: string | null;
   created_at: string;

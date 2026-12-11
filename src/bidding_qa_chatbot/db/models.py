@@ -131,6 +131,8 @@ class Message(Base):
     #: 本轮回答对应的 Langfuse trace id（32 位十六进制）。用户反馈据此打到原 trace 上；
     #: 未启用可观测性或采样丢弃时为 NULL，反馈照常落库、只是没有外部分数。
     trace_id: Mapped[str | None] = mapped_column(sa.String(64), default=None)
+    #: 本轮回答加载的运行时 Skill 名称（去重、排序），供历史/评测/观测追踪。
+    skills: Mapped[list | None] = mapped_column(JSONType, default=None)
     provider: Mapped[str | None] = mapped_column(sa.String(32), default=None)
     model: Mapped[str | None] = mapped_column(sa.String(128), default=None)
     created_at: Mapped[datetime] = mapped_column(

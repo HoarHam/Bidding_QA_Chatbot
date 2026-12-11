@@ -108,6 +108,7 @@ def build_agent_messages(
     attachment_text: str | None = None,
     prior_attachment_text: str | None = None,
     history_summary: str | None = None,
+    skill_catalog: str | None = None,
 ) -> list:
     """Agent 路径的消息：不预置资料，由模型自行决定是否检索。
 
@@ -126,6 +127,7 @@ def build_agent_messages(
         + (AGENT_GRAPH_PROMPT if graph_enabled else "")
         + (AGENT_WEB_SEARCH_PROMPT if web_search_enabled else "")
         + (ATTACHMENT_SYSTEM_PROMPT + ATTACHMENT_AGENT_PROMPT if has_attachments else "")
+        + ("\n\n" + skill_catalog.strip() if skill_catalog and skill_catalog.strip() else "")
         + (
             HISTORY_SUMMARY_PROMPT.format(summary=history_summary.strip())
             if history_summary and history_summary.strip()

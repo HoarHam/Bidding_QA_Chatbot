@@ -103,6 +103,8 @@ evaluate_cases.json
 ```
 
 - 对每个用户分别取最近 10 条问答，总用例数为各用户之和；每条记录带 `user_id` / `username` / `conversation_title`。
+- 每条用例同时记录 `skills`（该回答加载的运行时 Skill 名称）：离线从 Agent 事件采集，
+  在线从 `messages.skills` 读取，并在详情页的 Skill 列展示。
 - 在线运行没有任何人工标注；工具准确率/召回率的“标准”来自判分模型，页面会展示
   `expected_tool`、`reference` 和 `judge_reasoning` 供核对。
 - 页面支持按用户名筛选：历史列表只显示包含该用户用例的运行；点开详情后只展示

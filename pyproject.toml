@@ -71,6 +71,8 @@ dependencies = [
     # 该模块在 langchain-community 0.4 已移除；不锁 <0.4 会在启动评测时 ImportError。
     "ragas>=0.4.3,<0.5",
     "langchain-community>=0.3.31,<0.4",
+    # 运行时 Skills 的 SKILL.md frontmatter 解析（已由 ragas 传递安装，这里显式声明）
+    "pyyaml>=6,<7",
 ]
 
 [project.optional-dependencies]

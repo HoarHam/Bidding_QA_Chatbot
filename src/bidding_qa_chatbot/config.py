@@ -260,6 +260,14 @@ class Settings(BaseSettings):
     evaluate_results_dir_name: str = "evaluations"
     evaluate_cases_filename: str = "evaluate_cases.json"
 
+    # ---------- 运行时 Skills ----------
+    # 项目根目录 skills/<name>/SKILL.md；只有仓库维护的 Skill 才是可信指令。
+    skills_enabled: bool = True
+    skills_dir_name: str = "skills"
+    skill_max_instructions_chars: int = 12000
+    skill_max_resource_bytes: int = 256 * 1024
+    skill_catalog_max_chars: int = 4000
+
     # ---------- 路径 ----------
     data_dir: Path = Field(default=ROOT_DIR / "data")
     extracted_dir_name: str = "extracted"
@@ -313,6 +321,10 @@ class Settings(BaseSettings):
             and self.langfuse_secret_key is not None
             and bool(self.langfuse_secret_key.get_secret_value().strip())
         )
+
+    @property
+    def skills_dir(self) -> Path:
+        return ROOT_DIR / self.skills_dir_name
 
     @property
     def evaluate_judge_configured(self) -> bool:

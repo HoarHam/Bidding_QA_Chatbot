@@ -144,7 +144,7 @@ PAGE_HTML = r"""<!doctype html>
     <div style="overflow-x:auto">
       <table>
         <thead><tr>
-          <th>#</th><th>用户</th><th>问题</th><th>期望工具</th><th>实际工具</th>
+          <th>#</th><th>用户</th><th>Skill</th><th>问题</th><th>期望工具</th><th>实际工具</th>
           <th>延迟</th><th>忠诚度</th><th>相关性</th><th>召回率</th><th>结果</th>
         </tr></thead>
         <tbody id="caseBody"></tbody>
@@ -351,6 +351,7 @@ PAGE_HTML = r"""<!doctype html>
       return `<tr>
         <td class="num">${esc(c.index + 1)}</td>
         <td>${esc(c.username || (run.mode === "offline" ? "离线" : "—"))}</td>
+        <td>${esc((c.skills || []).join(", ") || "—")}</td>
         <td>${esc(c.question)}</td>
         <td>${esc(c.expected_tool || (c.expected_no_tool ? "不调用工具" : "—"))}</td>
         <td>${esc(tools)}</td>
@@ -360,7 +361,7 @@ PAGE_HTML = r"""<!doctype html>
         <td class="num">${fmtScore(c.scores?.context_recall)}</td>
         <td>${result}</td>
       </tr>`;
-    }).join("") || '<tr><td colspan="10" class="muted">没有用例</td></tr>';
+    }).join("") || '<tr><td colspan="11" class="muted">没有用例</td></tr>';
 
     $("caseDetails").innerHTML = cases.map((c) => {
       const parts = [];

@@ -607,6 +607,41 @@ def test_frames_for_emits_cumulative_sources_and_web_sources():
     assert by_name["tool_result"]["sources"] == []
 
 
+def test_accumulate_and_done_carry_runtime_skills():
+    from bidding_qa_chatbot.agent.agent import AgentDone, SkillUsedNotice
+    from bidding_qa_chatbot.api.routes_chat import _accumulate, _frames_for
+
+    answer: list = []
+    reasoning: list = []
+    sources: list = []
+    web_sources: list = []
+    finished: dict = {}
+    skills: list[str] = []
+
+    _accumulate(
+        SkillUsedNotice("tender-document-review", ["resources/checklist.md"]),
+        answer,
+        reasoning,
+        sources,
+        web_sources,
+        finished,
+        skills,
+    )
+    done = AgentDone(
+        finish_reason="stop",
+        steps=2,
+        tool_calls=1,
+        provider="fake",
+        model="fake",
+        skills=["tender-document-review", "other-skill"],
+    )
+    _accumulate(done, answer, reasoning, sources, web_sources, finished, skills)
+
+    assert skills == ["tender-document-review", "other-skill"]
+    events = dict(_sse_events("".join(_frames_for(done, "conv-1", skills=skills))))
+    assert events["done"]["skills"] == skills
+
+
 def test_message_out_partitions_web_sources_and_tolerates_legacy_rows():
     from datetime import UTC, datetime
     from types import SimpleNamespace

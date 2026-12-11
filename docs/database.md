@@ -102,6 +102,7 @@ erDiagram
         datetime feedback_at
         json timings
         string trace_id
+        json skills
         string provider
         string model
     }
@@ -128,6 +129,8 @@ erDiagram
 - **`trace_id`**（迁移 `0009`）：本轮回答对应的 Langfuse trace id。用户点
   👍/👎 时后端据此把分数写回原 trace；可观测性未启用时为 NULL，
   反馈照常落库。详见 `docs/observability.md`。
+- **`skills`**（迁移 `0010`）：本轮回答加载的运行时 Skill 名称列表，
+  用于历史回放、Langfuse 根 trace、Ragas 评测与后续优化；旧消息为 NULL。
 - **`feedback` / `feedback_at`**（迁移 `0006`）：用户对助手消息的 👍/👎，
   仅 `"up"` / `"down"` / NULL；`null` 表示未评价/已清除。只允许写本人会话中的助手消息，
   用于后续分析检索与生成策略。

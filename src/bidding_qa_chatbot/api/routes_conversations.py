@@ -69,6 +69,9 @@ def _message_out(msg: Message) -> MessageOut:
         except Exception:  # noqa: BLE001 — 坏数据不影响整个会话
             timings = None
 
+    raw_skills = getattr(msg, "skills", None)
+    skills = [str(item) for item in raw_skills if item] if isinstance(raw_skills, list) else []
+
     return MessageOut(
         id=str(msg.id),
         role=msg.role,  # type: ignore[arg-type]
@@ -79,6 +82,7 @@ def _message_out(msg: Message) -> MessageOut:
         attachments=attachments,
         feedback=getattr(msg, "feedback", None),
         timings=timings,
+        skills=skills,
         provider=msg.provider,
         model=msg.model,
         created_at=msg.created_at,

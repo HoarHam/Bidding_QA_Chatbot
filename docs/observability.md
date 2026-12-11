@@ -65,8 +65,10 @@ chat.turn
   （含工具结果），因此能看清「模型是基于什么工具结果作答的」。
 - 发生 provider 回退时，generation 的 metadata 带 `fallback_attempts`，
   model 是最终实际执行的 provider；失败轮次以 `ERROR` 结束并带脱敏后的错误。
-- 根 span 的 output 包含最终回答、来源数、finish_reason、Agent 步数/工具调用数；
-  metadata 带分阶段用时（total/thinking/tool/generation）。
+- 根 span 的 output 包含最终回答、来源数、finish_reason、Agent 步数/工具调用数与
+  本轮加载的运行时 Skill（`skills`）；metadata 带分阶段用时
+  （total/thinking/tool/generation）。`load_skill` / `read_skill_resource` 同时会
+  作为 tool observation 出现在子 span 中。
 - 用户主动停止或断开连接时，根 span 以 `WARNING` / `client disconnected` 结束，
   已产生的部分回答仍会落库。
 

@@ -50,6 +50,7 @@ function toTurn(m: MessageOut): ChatTurn {
     messageId: m.id,
     feedback: m.feedback,
     timings: toTurnTimings(m.timings),
+    skills: m.skills ?? [],
     provider: m.provider,
     model: m.model,
   };
@@ -309,6 +310,7 @@ export default function ChatShell({
                 provider: e.provider,
                 model: e.model,
                 messageId: e.message_id ?? undefined,
+                skills: e.skills ?? [],
                 // 优先使用后端落库的用时（与历史回载一致）；旧后端没有时退回本地测量
                 timings: toTurnTimings(e.timings) ?? {
                   totalMs,
@@ -441,6 +443,7 @@ export default function ChatShell({
         error: undefined,
         feedback: undefined,
         timings: undefined,
+        skills: [],
         streaming: true,
         preparing: false,
       });

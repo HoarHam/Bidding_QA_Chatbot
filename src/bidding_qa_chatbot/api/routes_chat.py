@@ -295,6 +295,7 @@ async def _persist_assistant(
     message_id: str | None = None,
     timings: dict | None = None,
     trace_id: str | None = None,
+    skills: list[str] | None = None,
 ) -> str | None:
     """落库助手回答，返回消息 id（失败返回 None）。
 
@@ -331,6 +332,7 @@ async def _persist_assistant(
                     sources=combined,
                     timings=timings,
                     trace_id=trace_id,
+                    skills=skills,
                     provider=provider,
                     model=model,
                 )
@@ -344,6 +346,7 @@ async def _persist_assistant(
                 sources=combined,
                 timings=timings,
                 trace_id=trace_id,
+                skills=skills,
                 provider=provider,
                 model=model,
             )
@@ -503,6 +506,9 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
         if not web_enabled:
             # 用户没开联网搜索（或服务端没有可用引擎）：连 schema 都不给模型。
             allowed_tools -= web_tools
+        skill_catalog = (
+            agent.skills.catalog_prompt() if getattr(agent, "skills", None) is not None else None
+        )
         source_iter = agent.astream(
             build_agent_messages(
                 body.query,
@@ -512,6 +518,7 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
                 attachment_text=attachment_ctx.current_text,
                 prior_attachment_text=attachment_ctx.prior_text,
                 history_summary=history_summary,
+                skill_catalog=skill_catalog,
             ),
             body.mode,
             allowed_tools=allowed_tools,
@@ -595,6 +602,8 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
     reasoning_parts: list[str] = []
     collected_sources: list = []
     collected_web_sources: list = []
+    #: 本轮加载的运行时 Skill（去重、保序）；由 SkillUsedNotice / AgentDone 累积。
+    skills_used: list[str] = []
     finished = {"provider": None, "model": None}
     #: 终止帧之前是否已经落库（避免 finally 重复插一条）
     persisted = {"done": False, "message_id": None, "timings": None}
@@ -645,6 +654,7 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
                     collected_sources,
                     collected_web_sources,
                     finished,
+                    skills_used,
                 )
 
                 if isinstance(pending, AgentDone):
@@ -699,6 +709,7 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
                         message_id=regenerate_id,
                         timings=persisted["timings"],
                         trace_id=turn.trace_id,
+                        skills=list(skills_used),
                     )
                     # 落库成功才标记；失败留给 finally 再试一次
                     persisted["done"] = persisted["message_id"] is not None
@@ -712,6 +723,7 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
                     timings=(
                         MessageTimings(**persisted["timings"]) if persisted["timings"] else None
                     ),
+                    skills=skills_used,
                 ):
                     yield frame
                 if isinstance(pending, MidStreamError | AllProvidersFailed):
@@ -764,6 +776,7 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
                         message_id=regenerate_id,
                         timings=final_timings,
                         trace_id=turn.trace_id,
+                        skills=list(skills_used),
                     )
 
             if trace_state["error"]:
@@ -787,11 +800,13 @@ async def chat_stream(body: ChatRequest, request: Request, user: CurrentUser):
                     "finish_reason": trace_state["finish_reason"],
                     "steps": trace_state["steps"],
                     "tool_calls": trace_state["tool_calls"],
+                    "skills": list(skills_used),
                 },
                 metadata={
                     "finish_reason": trace_state["finish_reason"],
                     "steps": trace_state["steps"],
                     "tool_calls": trace_state["tool_calls"],
+                    "skills": list(skills_used),
                     "timings": final_timings,
                 },
                 usage_details=usage_payload(trace_state["usage"]),
@@ -813,11 +828,20 @@ def _accumulate(
     sources: list,
     web_sources: list,
     finished: dict,
+    skills: list[str] | None = None,
 ) -> None:
     """把流中的条目累积成最终要落库的内容。"""
-    from bidding_qa_chatbot.agent.agent import AgentDone, ToolResultNotice
+    from bidding_qa_chatbot.agent.agent import (
+        AgentDone,
+        SkillUsedNotice,
+        ToolResultNotice,
+    )
 
-    if isinstance(item, LLMStreamEvent):
+    skills = skills if skills is not None else []
+    if isinstance(item, SkillUsedNotice):
+        if item.name not in skills:
+            skills.append(item.name)
+    elif isinstance(item, LLMStreamEvent):
         (reasoning if item.kind == "reasoning" else answer).append(item.text)
     elif isinstance(item, ToolResultNotice):
         # Agent 路径下引用来源随工具结果到来。模型常做多次检索（例如先查主问题
@@ -841,6 +865,10 @@ def _accumulate(
         # 两者都带 provider/model：老路径收尾是 StreamEnd，Agent 路径是 AgentDone
         finished["provider"] = item.provider
         finished["model"] = item.model
+        if isinstance(item, AgentDone):
+            for skill_name in item.skills:
+                if skill_name not in skills:
+                    skills.append(skill_name)
 
 
 def _frames_for(
@@ -850,6 +878,7 @@ def _frames_for(
     collected_web_sources: list | None = None,
     message_id: str | None = None,
     timings: MessageTimings | None = None,
+    skills: list[str] | None = None,
 ) -> list[str]:
     from bidding_qa_chatbot.agent.agent import AgentDone, ToolCallNotice, ToolResultNotice
 
@@ -923,6 +952,7 @@ def _frames_for(
                     conversation_id=conversation_id,
                     message_id=message_id,
                     timings=timings,
+                    skills=skills or [],
                 ),
             )
         ]
@@ -941,6 +971,7 @@ def _frames_for(
                     conversation_id=conversation_id,
                     message_id=message_id,
                     timings=timings,
+                    skills=skills or [],
                 ),
             )
         ]

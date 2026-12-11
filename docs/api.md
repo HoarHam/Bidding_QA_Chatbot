@@ -54,6 +54,8 @@
 - `done` 事件现在带 `message_id`（落库失败时为 `null`），前端据此挂载反馈/重新生成。
 - `done.timings` 与历史 `MessageOut.timings` 返回同一份分阶段用时：
   `{total_ms, thinking_ms, tool_ms, generation_ms}`（毫秒，均可为 0）。
+- `done.skills` 与历史 `MessageOut.skills` 返回本轮加载的运行时 Skill 名称列表
+  （例如 `["tender-document-review"]`）；旧消息无该字段时为空数组。
 
 ### 综合评测（Ragas）
 
@@ -118,7 +120,7 @@ event: error
 data: {"code":"stream_interrupted","message":"deepseek 连接中断","partial":true,"provider":"deepseek","attempts":[]}
 
 event: done
-data: {"finish_reason":"stop","provider":"deepseek","model":"deepseek-flash","usage":{"prompt_tokens":578,"completion_tokens":44,"total_tokens":622},"elapsed_ms":0,"request_id":"","conversation_id":"...","message_id":"<助手消息 id>","timings":{"total_ms":12345,"thinking_ms":4100,"tool_ms":2000,"generation_ms":6245}}
+data: {"finish_reason":"stop","provider":"deepseek","model":"deepseek-flash","usage":{"prompt_tokens":578,"completion_tokens":44,"total_tokens":622},"elapsed_ms":0,"request_id":"","conversation_id":"...","message_id":"<助手消息 id>","timings":{"total_ms":12345,"thinking_ms":4100,"tool_ms":2000,"generation_ms":6245},"skills":["tender-document-review"]}
 ```
 
 ### 几个刻意的设计

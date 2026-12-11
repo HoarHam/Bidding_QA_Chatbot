@@ -25,6 +25,11 @@ GLM-OCR 解析（PDF 逐页渲染、DOCX 提取正文与内嵌图片），解析
 重复提问跳过 `query_points`，精排仍按当前问题重算。缓存由 Agent 与固定检索路径共享，
 配置见 `RETRIEVAL_CACHE_*`。
 
+**运行时 Skills**：仓库 `skills/<name>/SKILL.md` 可定义项目维护的流程型能力（如招标文件
+审查清单）。Agent 通过 `load_skill` / `read_skill_resource` 按需加载，指令会注入后续
+system prompt；Skill 资源只允许读取声明过的 `resources/` 文件，用户上传内容不能伪装成
+Skill。本轮使用的 Skill 会写入消息、Langfuse 与 Ragas 评测记录。详见 `docs/agent.md`。
+
 **综合评测（Ragas）**：后端在 8001 端口提供无需登录的 `/evaluate` 面板，支持离线
 `evaluate_cases.json` 数据集评测，以及每个用户最近 10 条带 Langfuse trace 的在线评测。
 在线模式由判分模型基于 Langfuse 工具记录判断工具选择并生成参考答案，指标包括工具选择
@@ -36,7 +41,7 @@ GLM-OCR 解析（PDF 逐页渲染、DOCX 提取正文与内嵌图片），解析
 未配置密钥或 Langfuse 不可用时静默降级，不影响问答；可通过
 `LANGFUSE_CAPTURE_CONTENT=false` 关闭正文上报。详见 `docs/observability.md`。
 
-**四个工具，按问题类型自动路由**：
+**四个内置工具，按问题类型自动路由（另有可选的运行时 Skills）**：
 
 - `search_bidding_knowledge`——法规条款、期限、门槛、资格条件等规范性知识（检索 + 标注出处）；
 - `query_bidding_graph`——具体交易事实与统计（先查 Neo4j，再依据查询结果作答）；
